@@ -1,0 +1,637 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+
+<title>AZ Voice FX</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background: #000;
+    color: #eee;
+    font-family: monospace;
+    padding: 22px;
+}
+
+header {
+    padding-bottom: 20px;
+    border-bottom: 1px solid #333;
+}
+
+.brand {
+    color: #00E676;
+    font-size: 26px;
+    font-weight: bold;
+}
+
+.subtitle {
+    color: #777;
+    font-size: 11px;
+    margin-top: 8px;
+}
+
+.status {
+    border: 1px solid #333;
+    padding: 17px;
+    margin: 25px 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #555;
+}
+
+.status.active .dot {
+    background: #00E676;
+}
+
+.status.active .status-text {
+    color: #00E676;
+}
+
+.status-text {
+    font-weight: bold;
+}
+
+.controls {
+    display: flex;
+    gap: 10px;
+}
+
+button {
+    font-family: monospace;
+    background: #111;
+    color: #eee;
+    border: 1px solid #444;
+    padding: 15px;
+    cursor: pointer;
+}
+
+#start, #stop {
+    flex: 1;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+#start {
+    background: #00E676;
+    color: #000;
+    border-color: #00E676;
+}
+
+button:disabled {
+    opacity: .35;
+}
+
+h3 {
+    font-size: 13px;
+    color: #999;
+    margin: 28px 0 14px;
+}
+
+.effects {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.effect {
+    text-align: left;
+    min-height: 65px;
+}
+
+.effect.selected {
+    color: #00E676;
+    border-color: #00E676;
+}
+
+.effect small {
+    display: block;
+    color: #777;
+    margin-top: 7px;
+}
+
+.slider-box {
+    margin: 25px 0;
+}
+
+.slider-label {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 13px;
+    font-size: 13px;
+}
+
+.slider-label span:last-child {
+    color: #00E676;
+}
+
+input[type=range] {
+    width: 100%;
+    accent-color: #00E676;
+}
+
+.note {
+    color: #666;
+    border-top: 1px solid #333;
+    padding-top: 20px;
+    margin-top: 30px;
+    font-size: 11px;
+    line-height: 1.9;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <div class="brand">AZ VOICE FX</div>
+    <div class="subtitle">
+        REAL-TIME VOICE CHANGER / VERSION 1.0
+    </div>
+</header>
+
+<div class="status" id="status">
+    <div class="dot"></div>
+    <div class="status-text" id="statusText">
+        MIC TIDAK AKTIF
+    </div>
+</div>
+
+<div class="controls">
+    <button id="start">MULAI</button>
+    <button id="stop" disabled>BERHENTI</button>
+</div>
+
+<h3>PILIH EFEK SUARA</h3>
+
+<div class="effects">
+
+    <button class="effect selected" data-effect="normal">
+        NORMAL
+        <small>Suara asli</small>
+    </button>
+
+    <button class="effect" data-effect="monster">
+        MONSTER
+        <small>Suara berat</small>
+    </button>
+
+    <button class="effect" data-effect="chipmunk">
+        CHIPMUNK
+        <small>Suara tinggi</small>
+    </button>
+
+    <button class="effect" data-effect="robot">
+        ROBOT
+        <small>Distorsi + echo</small>
+    </button>
+
+    <button class="effect" data-effect="cave">
+        GUA
+        <small>Reverb besar</small>
+    </button>
+
+    <button class="effect" data-effect="slow">
+        LAMBAT
+        <small>Suara sangat berat</small>
+    </button>
+
+  
+<button class="effect" data-effect="maleToFemale">
+    PRIA → WANITA
+    <small>Suara lebih feminin</small>
+</button>
+
+<button class="effect" data-effect="femaleToMale">
+    WANITA → PRIA
+    <small>Suara lebih maskulin</small>
+</button>
+
+</div>
+
+<h3>PENGATURAN AUDIO</h3>
+
+<div class="slider-box">
+    <div class="slider-label">
+        <span>PITCH</span>
+        <span id="pitchValue">1.00x</span>
+    </div>
+
+    <input
+        type="range"
+        id="pitch"
+        min="0.5"
+        max="2"
+        step="0.05"
+        value="1">
+</div>
+
+<div class="slider-box">
+    <div class="slider-label">
+        <span>ECHO</span>
+        <span id="echoValue">0%</span>
+    </div>
+
+    <input
+        type="range"
+        id="echo"
+        min="0"
+        max="100"
+        value="0">
+</div>
+
+<div class="note">
+    AZ VOICE FX<br>
+    AUDIO ENGINE: WEB AUDIO API<br>
+    PITCH ENGINE: SOUNDTOUCHJS<br>
+    PROCESSING: LOCAL DEVICE<br><br>
+    Gunakan earphone untuk menghindari feedback.
+</div>
+
+<script type="module">
+
+import { SoundTouchNode } from "https://esm.sh/@soundtouchjs/audio-worklet@2.1.1";
+
+const $ = id => document.getElementById(id);
+
+let audioCtx = null;
+let mic = null;
+let source = null;
+let soundNode = null;
+
+let master;
+let delay;
+let delayGain;
+let distortion;
+let robotGain;
+let convolver;
+let reverbGain;
+let dryGain;
+
+let running = false;
+let selected = "normal";
+
+const presets = {
+    normal: {
+        pitch: 1,
+        echo: 0,
+        robot: 0,
+        reverb: 0
+    },
+
+    monster: {
+        pitch: 0.65,
+        echo: 5,
+        robot: 0.1,
+        reverb: 0
+    },
+
+    chipmunk: {
+        pitch: 1.65,
+        echo: 0,
+        robot: 0,
+        reverb: 0
+    },
+
+    robot: {
+        pitch: 1,
+        echo: 30,
+        robot: 0.85,
+        reverb: 0
+    },
+
+    cave: {
+        pitch: 0.9,
+        echo: 55,
+        robot: 0,
+        reverb: 0.8
+    },
+
+    slow: {
+        pitch: 0.5,
+        echo: 15,
+        robot: 0.15,
+        reverb: 0.2
+    },
+
+  
+maleToFemale: {
+    pitch: 1.45,
+    echo: 0,
+    robot: 0,
+    reverb: 0
+},
+
+femaleToMale: {
+    pitch: 0.75,
+    echo: 0,
+    robot: 0,
+    reverb: 0
+}
+
+};
+
+function createReverb() {
+
+    const length = audioCtx.sampleRate * 2;
+
+    const buffer = audioCtx.createBuffer(
+        2,
+        length,
+        audioCtx.sampleRate
+    );
+
+    for (let channel = 0; channel < 2; channel++) {
+
+        const data = buffer.getChannelData(channel);
+
+        for (let i = 0; i < length; i++) {
+
+            data[i] =
+                (Math.random() * 2 - 1) *
+                Math.pow(1 - i / length, 3);
+        }
+    }
+
+    return buffer;
+}
+
+function createDistortion(amount) {
+
+    if (amount <= 0) return null;
+
+    const samples = 44100;
+    const curve = new Float32Array(samples);
+
+    for (let i = 0; i < samples; i++) {
+
+        const x = (i * 2 / samples) - 1;
+
+        curve[i] =
+            (1 + amount * 10) * x /
+            (1 + amount * 10 * Math.abs(x));
+    }
+
+    return curve;
+}
+
+function buildAudioGraph() {
+
+    master = audioCtx.createGain();
+    dryGain = audioCtx.createGain();
+
+    delay = audioCtx.createDelay(1);
+    delayGain = audioCtx.createGain();
+
+    distortion = audioCtx.createWaveShaper();
+    robotGain = audioCtx.createGain();
+
+    convolver = audioCtx.createConvolver();
+    reverbGain = audioCtx.createGain();
+
+    master.gain.value = 0.75;
+
+    convolver.buffer = createReverb();
+
+    source = audioCtx.createMediaStreamSource(mic);
+
+    soundNode = new SoundTouchNode({
+        context: audioCtx
+    });
+
+    // Suara asli yang sudah diubah pitch
+    soundNode.connect(dryGain);
+    dryGain.connect(master);
+
+    // Echo
+    soundNode.connect(delay);
+    delay.connect(delayGain);
+    delayGain.connect(master);
+
+    // Distorsi robot
+    soundNode.connect(distortion);
+    distortion.connect(robotGain);
+    robotGain.connect(master);
+
+    // Reverb gua
+    soundNode.connect(convolver);
+    convolver.connect(reverbGain);
+    reverbGain.connect(master);
+
+    master.connect(audioCtx.destination);
+
+    source.connect(soundNode);
+}
+
+function updateAudio() {
+
+    if (!running) return;
+
+    const preset = presets[selected];
+
+    const pitch = Number($("pitch").value);
+
+    const echo = Number($("echo").value) / 100;
+
+    soundNode.pitch.setTargetAtTime(
+        pitch,
+        audioCtx.currentTime,
+        0.04
+    );
+
+    delay.delayTime.setTargetAtTime(
+        0.12 + echo * 0.35,
+        audioCtx.currentTime,
+        0.04
+    );
+
+    delayGain.gain.setTargetAtTime(
+        Math.max(echo, preset.echo / 100) * 0.6,
+        audioCtx.currentTime,
+        0.04
+    );
+
+    distortion.curve = createDistortion(
+        preset.robot
+    );
+
+    robotGain.gain.setTargetAtTime(
+        preset.robot > 0 ? 0.7 : 0,
+        audioCtx.currentTime,
+        0.04
+    );
+
+    reverbGain.gain.setTargetAtTime(
+        preset.reverb,
+        audioCtx.currentTime,
+        0.04
+    );
+
+    dryGain.gain.setTargetAtTime(
+        preset.robot > 0 ? 0.25 : 0.8,
+        audioCtx.currentTime,
+        0.04
+    );
+}
+
+function selectEffect(name) {
+
+    selected = name;
+
+    $("pitch").value = presets[name].pitch;
+
+    document.querySelectorAll(".effect")
+        .forEach(button => {
+
+            button.classList.toggle(
+                "selected",
+                button.dataset.effect === name
+            );
+        });
+
+    $("pitchValue").textContent =
+        Number($("pitch").value).toFixed(2) + "x";
+
+    updateAudio();
+}
+
+document.querySelectorAll(".effect")
+.forEach(button => {
+
+    button.addEventListener("click", () => {
+        selectEffect(button.dataset.effect);
+    });
+});
+
+$("pitch").addEventListener("input", () => {
+
+    $("pitchValue").textContent =
+        Number($("pitch").value).toFixed(2) + "x";
+
+    updateAudio();
+});
+
+$("echo").addEventListener("input", () => {
+
+    $("echoValue").textContent =
+        $("echo").value + "%";
+
+    updateAudio();
+});
+
+async function startAudio() {
+
+    if (running) return;
+
+    try {
+
+        if (!navigator.mediaDevices ||
+            !navigator.mediaDevices.getUserMedia) {
+
+            throw new Error("Akses mikrofon tidak tersedia.");
+        }
+
+        mic = await navigator.mediaDevices.getUserMedia({
+            audio: {
+                echoCancellation: false,
+                noiseSuppression: false,
+                autoGainControl: false
+            }
+        });
+
+        audioCtx = new AudioContext({
+            latencyHint: "interactive"
+        });
+
+        await audioCtx.resume();
+
+        await SoundTouchNode.register(
+            audioCtx,
+            "https://appassets.androidplatform.net/assets/soundtouch-processor.js"
+        );
+
+        buildAudioGraph();
+
+        running = true;
+
+        $("status").classList.add("active");
+
+        $("statusText").textContent = "MIC AKTIF";
+
+        $("start").disabled = true;
+        $("stop").disabled = false;
+
+        updateAudio();
+
+    } catch (error) {
+
+        console.error(error);
+
+        await stopAudio();
+
+        alert(
+            "Gagal mengaktifkan mikrofon/audio:\n" +
+            error.message
+        );
+    }
+}
+
+async function stopAudio() {
+
+    running = false;
+
+    if (mic) {
+
+        mic.getTracks().forEach(track => {
+            track.stop();
+        });
+
+        mic = null;
+    }
+
+    if (audioCtx) {
+
+        const oldContext = audioCtx;
+
+        audioCtx = null;
+
+        try {
+            await oldContext.close();
+        } catch (error) {
+            console.error(error);
+        }
+    }
+
+    $("status").classList.remove("active");
+
+    $("statusText").textContent = "MIC TIDAK AKTIF";
+
+    $("start").disabled = false;
+    $("stop").disabled = true;
+}
+
+$("start").addEventListener("click", startAudio);
+
+$("stop").addEventListener("click", stopAudio);
+
+window.addEventListener("pagehide", stopAudio);
+
+</script>
+
+</body>
+</html>
